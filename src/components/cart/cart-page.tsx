@@ -43,16 +43,26 @@ export function CartPageContent() {
       <aside className="surface sticky top-36 p-5 sm:p-6">
         <h2 className="text-lg font-black">Order summary</h2>
         <p className="mt-1 text-xs text-slate-500">{itemCount} items from {groups.length} shops</p>
-        <OrderPricingSummary
-          pricing={pricingState.pricing}
-          couponCode={pricingState.couponCode}
-          loading={pricingState.loading}
-          loadError={pricingState.loadError}
-          couponError={pricingState.couponError}
-          onApplyCoupon={pricingState.applyCoupon}
-          onRemoveCoupon={pricingState.removeCoupon}
-        />
-        <Link href="/checkout" aria-disabled={!pricingState.pricing || pricingState.loading || Boolean(pricingState.loadError)} className={`button-primary mt-6 w-full bg-orange-500 hover:bg-orange-600 ${!pricingState.pricing || pricingState.loading || pricingState.loadError ? "pointer-events-none opacity-50" : ""}`}>Secure checkout <ArrowRight className="size-4" /></Link>
+        {pricingState.isAuthenticated ? (
+          <OrderPricingSummary
+            pricing={pricingState.pricing}
+            couponCode={pricingState.couponCode}
+            loading={pricingState.loading}
+            loadError={pricingState.loadError}
+            couponError={pricingState.couponError}
+            onApplyCoupon={pricingState.applyCoupon}
+            onRemoveCoupon={pricingState.removeCoupon}
+          />
+        ) : (
+          <div className="mt-5 border-t border-slate-200 pt-5 dark:border-white/10">
+            <div className="flex justify-between text-sm text-slate-500">
+              <span>Items subtotal</span>
+              <b className="text-slate-950 dark:text-white">{formatCurrency(lines.reduce((total, line) => total + (line.variant?.price ?? line.product.price) * line.quantity, 0))}</b>
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-500">Sign in to calculate delivery and apply coupons. Your guest cart will be saved to your account.</p>
+          </div>
+        )}
+        <Link href={pricingState.isAuthenticated ? "/checkout" : "/login?next=%2Fcheckout"} aria-disabled={pricingState.isAuthenticated && (!pricingState.pricing || pricingState.loading || Boolean(pricingState.loadError))} className={`button-primary mt-6 w-full bg-orange-500 hover:bg-orange-600 ${pricingState.isAuthenticated && (!pricingState.pricing || pricingState.loading || pricingState.loadError) ? "pointer-events-none opacity-50" : ""}`}>{pricingState.isAuthenticated ? "Secure checkout" : "Sign in to checkout"} <ArrowRight className="size-4" /></Link>
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-slate-400"><ShieldCheck className="size-3.5 text-emerald-500" /> Payments are encrypted and protected</p>
       </aside>
     </div>

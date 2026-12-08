@@ -8,7 +8,8 @@ import type { CartPricing } from "@/lib/pricing/types";
 import { formatCurrency } from "@/lib/utils";
 
 export function useCartPricing(lines: CartLine[]) {
-  const { couponCode, setCouponCode } = useCart();
+  const { couponCode, setCouponCode, cartOwner } = useCart();
+  const isAuthenticated = cartOwner !== "guest";
   const [result, setResult] = useState<{
     key: string;
     pricing: CartPricing | null;
@@ -18,10 +19,10 @@ export function useCartPricing(lines: CartLine[]) {
     () => lines.map((line) => ({ variant_id: line.variant?.id ?? "", qty: line.quantity })),
     [lines],
   );
-  const requestKey = `${JSON.stringify(lineInputs)}:${couponCode}`;
+  const requestKey = `${cartOwner}:${JSON.stringify(lineInputs)}:${couponCode}`;
 
   useEffect(() => {
-    if (!lines.length) return;
+    if (!lines.length || !isAuthenticated) return;
     let current = true;
     calculateCartPricing(lines, couponCode)
       .then((result) => {
@@ -38,7 +39,7 @@ export function useCartPricing(lines: CartLine[]) {
     return () => {
       current = false;
     };
-  }, [couponCode, lines, requestKey]);
+  }, [couponCode, isAuthenticated, lines, requestKey]);
 
   function applyCoupon(code: string) {
     const normalized = code.trim().toUpperCase();
@@ -50,9 +51,9 @@ export function useCartPricing(lines: CartLine[]) {
   }
 
   const currentResult = result?.key === requestKey ? result : null;
-  const pricing = lines.length ? currentResult?.pricing ?? null : null;
-  const loadError = currentResult?.error ?? "";
-  const loading = lines.length > 0 && currentResult === null;
+  const pricing = lines.length && isAuthenticated ? currentResult?.pricing ?? null : null;
+  const loadError = isAuthenticated ? currentResult?.error ?? "" : "";
+  const loading = lines.length > 0 && isAuthenticated && currentResult === null;
   const couponError = pricing?.error
     ? pricing.error.code === "min_order_not_met" && pricing.error.missing_amount !== undefined
       ? `Add ${formatCurrency(pricing.error.missing_amount)} more to use this coupon.`
@@ -61,6 +62,7 @@ export function useCartPricing(lines: CartLine[]) {
 
   return {
     couponCode,
+    isAuthenticated,
     pricing,
     loading,
     loadError,

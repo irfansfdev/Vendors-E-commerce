@@ -11,6 +11,7 @@ type CartContextValue = {
   lines: CartLine[];
   itemCount: number;
   subtotal: number;
+  cartOwner: string;
   couponCode: string;
   setCouponCode: (code: string) => void;
   addItem: (product: Product, variant?: ProductVariant, quantity?: number) => void;
@@ -56,7 +57,31 @@ export function Providers({ children }: { children: React.ReactNode }) {
       const owner = userId ? `user:${userId}` : "guest";
       if (!active) return;
       setCartOwner(owner);
-      setLines(readCart(owner));
+      const ownerCart = readCart(owner);
+      if (userId) {
+        const guestCart = readCart("guest");
+        const merged = [...ownerCart];
+        for (const guestLine of guestCart) {
+          const existingIndex = merged.findIndex((line) => line.lineId === guestLine.lineId);
+          if (existingIndex < 0) {
+            merged.push(guestLine);
+          } else {
+            const existing = merged[existingIndex];
+            merged[existingIndex] = {
+              ...existing,
+              quantity: Math.min(
+                existing.quantity + guestLine.quantity,
+                existing.variant?.stock ?? existing.product.stock,
+              ),
+            };
+          }
+        }
+        localStorage.setItem(storageKey(owner), JSON.stringify(merged));
+        localStorage.removeItem(storageKey("guest"));
+        setLines(merged);
+      } else {
+        setLines(ownerCart);
+      }
       setReady(true);
     }
 
@@ -138,6 +163,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       lines,
+      cartOwner,
       couponCode,
       setCouponCode,
       itemCount: lines.reduce((total, line) => total + line.quantity, 0),
@@ -150,7 +176,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       updateQuantity,
       clearCart,
     }),
-    [lines, couponCode, addItem, removeItem, updateQuantity, clearCart],
+    [lines, cartOwner, couponCode, addItem, removeItem, updateQuantity, clearCart],
   );
 
   return (
